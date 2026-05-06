@@ -4,7 +4,7 @@ import sqlite3
 import secrets
 import re
 import random
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 from pathlib import Path
 from flask import Flask, request, jsonify, send_from_directory, g
 import anthropic
@@ -19,6 +19,12 @@ ANTHROPIC_CLIENT = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY
 APP_PASSWORD = os.environ.get("APP_PASSWORD", "nihongo2024")
 DB_PATH = os.environ.get("DB_PATH", "japanese_practice.db")
 SESSION_DAYS = 30
+
+# PostgreSQL when DATABASE_URL is set (Railway), SQLite otherwise (local dev)
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+USE_PG = bool(DATABASE_URL)
 
 # ============================================================
 # VOCAB DATA
@@ -261,17 +267,17 @@ def get_grammar_pool(textbook, level):
     return pool
 
 
-def pick_grammar_target(db, username, textbook, level):
+def pick_grammar_target(username, textbook, level):
     """Picks the next grammar target using rotation — avoids recently used ones."""
     pool = get_grammar_pool(textbook, level)
     if not pool:
         return None
 
-    recent_rows = db.execute(
+    recent_rows = qall(
         "SELECT grammar_target FROM practice_history WHERE username=? AND grammar_target IS NOT NULL "
         "ORDER BY created_at DESC LIMIT 20",
         (username,),
-    ).fetchall()
+    )
     recent = [r["grammar_target"] for r in recent_rows]
 
     # Prefer targets not in recent history
@@ -397,15 +403,20 @@ Respond ONLY in raw JSON — no markdown, no code fences, no extra text:
 
 
 # ============================================================
-# DATABASE
+# DATABASE — supports PostgreSQL (Railway) and SQLite (local)
 # ============================================================
 
 def get_db():
     if "db" not in g:
-        conn = sqlite3.connect(DB_PATH)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL")
-        g.db = conn
+        if USE_PG:
+            import psycopg2
+            conn = psycopg2.connect(DATABASE_URL)
+            g.db = conn
+        else:
+            conn = sqlite3.connect(DB_PATH)
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA journal_mode=WAL")
+            g.db = conn
     return g.db
 
 
@@ -413,12 +424,130 @@ def get_db():
 def close_db(error):
     db = g.pop("db", None)
     if db:
+        if error and USE_PG:
+            db.rollback()
         db.close()
 
 
+def _q(sql):
+    """Convert ? placeholders and SQLite-specific syntax for PostgreSQL."""
+    if not USE_PG:
+        return sql
+    return sql.replace("?", "%s").replace("datetime('now')", "NOW()")
+
+
+def qone(sql, params=()):
+    """Fetch one row as a dict-like object."""
+    db = get_db()
+    if USE_PG:
+        import psycopg2.extras
+        cur = db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute(_q(sql), params)
+        return cur.fetchone()
+    return db.execute(sql, params).fetchone()
+
+
+def qall(sql, params=()):
+    """Fetch all rows."""
+    db = get_db()
+    if USE_PG:
+        import psycopg2.extras
+        cur = db.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute(_q(sql), params)
+        return cur.fetchall()
+    return db.execute(sql, params).fetchall()
+
+
+def qscalar(sql, params=()):
+    """Fetch a single scalar value (e.g. COUNT, AVG)."""
+    db = get_db()
+    if USE_PG:
+        cur = db.cursor()
+        cur.execute(_q(sql), params)
+        row = cur.fetchone()
+        return row[0] if row else None
+    row = db.execute(sql, params).fetchone()
+    return row[0] if row else None
+
+
+def qrun(sql, params=()):
+    """Execute with no return value needed."""
+    db = get_db()
+    if USE_PG:
+        cur = db.cursor()
+        cur.execute(_q(sql), params)
+        db.commit()
+    else:
+        db.execute(sql, params)
+        db.commit()
+
+
+def qinsert(sql, params=()):
+    """Execute INSERT and return the new row id."""
+    db = get_db()
+    if USE_PG:
+        cur = db.cursor()
+        cur.execute(_q(sql) + " RETURNING id", params)
+        row = cur.fetchone()
+        db.commit()
+        return row[0] if row else None
+    cur = db.execute(sql, params)
+    db.commit()
+    return cur.lastrowid
+
+
+def qinsert_ignore(table, col, val):
+    """INSERT a single value, ignoring duplicates."""
+    if USE_PG:
+        qrun(f"INSERT INTO {table} ({col}) VALUES (%s) ON CONFLICT ({col}) DO NOTHING", (val,))
+    else:
+        qrun(f"INSERT OR IGNORE INTO {table} ({col}) VALUES (?)", (val,))
+
+
 def init_db():
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.executescript("""
+    db = get_db()
+    if USE_PG:
+        cur = db.cursor()
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                username TEXT PRIMARY KEY,
+                created_at TIMESTAMP DEFAULT NOW()
+            )""")
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS sessions (
+                token TEXT PRIMARY KEY,
+                username TEXT NOT NULL,
+                expires_at TIMESTAMP NOT NULL,
+                created_at TIMESTAMP DEFAULT NOW()
+            )""")
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS user_settings (
+                username TEXT PRIMARY KEY,
+                textbook TEXT NOT NULL DEFAULT 'tobira',
+                level INTEGER NOT NULL DEFAULT 5
+            )""")
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS practice_history (
+                id SERIAL PRIMARY KEY,
+                username TEXT NOT NULL,
+                question_json TEXT NOT NULL,
+                answer TEXT,
+                intent TEXT,
+                feedback_json TEXT,
+                score INTEGER,
+                grammar_target TEXT,
+                topic TEXT,
+                textbook TEXT,
+                level INTEGER,
+                created_at TIMESTAMP DEFAULT NOW(),
+                answered_at TIMESTAMP
+            )""")
+        cur.execute("""
+            CREATE INDEX IF NOT EXISTS idx_history_user
+            ON practice_history(username, created_at)""")
+        db.commit()
+    else:
+        db.executescript("""
             CREATE TABLE IF NOT EXISTS users (
                 username TEXT PRIMARY KEY,
                 created_at TEXT DEFAULT (datetime('now'))
@@ -427,14 +556,12 @@ def init_db():
                 token TEXT PRIMARY KEY,
                 username TEXT NOT NULL,
                 expires_at TEXT NOT NULL,
-                created_at TEXT DEFAULT (datetime('now')),
-                FOREIGN KEY (username) REFERENCES users(username)
+                created_at TEXT DEFAULT (datetime('now'))
             );
             CREATE TABLE IF NOT EXISTS user_settings (
                 username TEXT PRIMARY KEY,
                 textbook TEXT NOT NULL DEFAULT 'tobira',
-                level INTEGER NOT NULL DEFAULT 5,
-                FOREIGN KEY (username) REFERENCES users(username)
+                level INTEGER NOT NULL DEFAULT 5
             );
             CREATE TABLE IF NOT EXISTS practice_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -449,14 +576,15 @@ def init_db():
                 textbook TEXT,
                 level INTEGER,
                 created_at TEXT DEFAULT (datetime('now')),
-                answered_at TEXT,
-                FOREIGN KEY (username) REFERENCES users(username)
+                answered_at TEXT
             );
-            CREATE INDEX IF NOT EXISTS idx_history_user ON practice_history(username, created_at);
+            CREATE INDEX IF NOT EXISTS idx_history_user
+            ON practice_history(username, created_at);
         """)
 
 
-init_db()
+with app.app_context():
+    init_db()
 
 
 # ============================================================
@@ -468,11 +596,11 @@ def get_current_user():
     token = auth.replace("Bearer ", "").strip()
     if not token:
         return None
-    db = get_db()
-    row = db.execute(
-        "SELECT username FROM sessions WHERE token=? AND expires_at > datetime('now')",
-        (token,),
-    ).fetchone()
+    now = datetime.utcnow().isoformat()
+    if USE_PG:
+        row = qone("SELECT username FROM sessions WHERE token=%s AND expires_at > NOW()", (token,))
+    else:
+        row = qone("SELECT username FROM sessions WHERE token=? AND expires_at > ?", (token, now))
     return row["username"] if row else None
 
 
@@ -487,19 +615,21 @@ def require_user():
 # STATS HELPERS
 # ============================================================
 
-def calculate_streak(db, username):
-    rows = db.execute(
-        "SELECT DATE(created_at) as day FROM practice_history WHERE username=? AND answer IS NOT NULL "
+def calculate_streak(username):
+    rows = qall(
+        "SELECT DATE(created_at) as day FROM practice_history "
+        "WHERE username=? AND answer IS NOT NULL "
         "GROUP BY DATE(created_at) ORDER BY day DESC",
         (username,),
-    ).fetchall()
+    )
     if not rows:
         return 0
     today = datetime.utcnow().date()
     streak = 0
     expected = today
     for row in rows:
-        day = datetime.fromisoformat(row["day"]).date()
+        raw = row["day"]
+        day = raw if isinstance(raw, date) else datetime.fromisoformat(str(raw)).date()
         if streak == 0 and day == today - timedelta(days=1):
             expected = today - timedelta(days=1)
         if day == expected:
@@ -513,18 +643,17 @@ def calculate_streak(db, username):
     return streak
 
 
-def get_stats(db, username):
-    total = db.execute(
+def get_stats(username):
+    total = qscalar(
         "SELECT COUNT(*) FROM practice_history WHERE username=? AND answer IS NOT NULL",
         (username,),
-    ).fetchone()[0]
-    streak = calculate_streak(db, username)
-    avg_row = db.execute(
+    ) or 0
+    streak = calculate_streak(username)
+    avg = qscalar(
         "SELECT AVG(score) FROM practice_history WHERE username=? AND score IS NOT NULL",
         (username,),
-    ).fetchone()
-    avg_score = round(avg_row[0]) if avg_row[0] else 0
-    return {"total": total, "streak": streak, "avg_score": avg_score}
+    )
+    return {"total": total, "streak": streak, "avg_score": round(avg) if avg else 0}
 
 
 # ============================================================
@@ -548,20 +677,15 @@ def login():
     if password != APP_PASSWORD:
         return jsonify({"error": "Incorrect password"}), 401
 
-    db = get_db()
-    db.execute("INSERT OR IGNORE INTO users (username) VALUES (?)", (username,))
-    db.execute("INSERT OR IGNORE INTO user_settings (username) VALUES (?)", (username,))
+    qinsert_ignore("users", "username", username)
+    qinsert_ignore("user_settings", "username", username)
 
     token = secrets.token_hex(32)
     expires = (datetime.utcnow() + timedelta(days=SESSION_DAYS)).isoformat()
-    db.execute(
-        "INSERT INTO sessions (token, username, expires_at) VALUES (?,?,?)",
-        (token, username, expires),
-    )
-    db.commit()
+    qrun("INSERT INTO sessions (token, username, expires_at) VALUES (?,?,?)", (token, username, expires))
 
-    settings = dict(db.execute("SELECT * FROM user_settings WHERE username=?", (username,)).fetchone())
-    stats = get_stats(db, username)
+    settings = dict(qone("SELECT * FROM user_settings WHERE username=?", (username,)))
+    stats = get_stats(username)
     return jsonify({"token": token, "username": username, "settings": settings, "stats": stats})
 
 
@@ -569,9 +693,7 @@ def login():
 def logout():
     token = request.headers.get("Authorization", "").replace("Bearer ", "").strip()
     if token:
-        db = get_db()
-        db.execute("DELETE FROM sessions WHERE token=?", (token,))
-        db.commit()
+        qrun("DELETE FROM sessions WHERE token=?", (token,))
     return jsonify({"ok": True})
 
 
@@ -580,9 +702,8 @@ def me():
     user, err = require_user()
     if err:
         return err
-    db = get_db()
-    settings = dict(db.execute("SELECT * FROM user_settings WHERE username=?", (user,)).fetchone())
-    stats = get_stats(db, user)
+    settings = dict(qone("SELECT * FROM user_settings WHERE username=?", (user,)))
+    stats = get_stats(user)
     return jsonify({"username": user, "settings": settings, "stats": stats})
 
 
@@ -596,12 +717,7 @@ def update_settings():
     level = int(data.get("level", 5))
     if textbook not in ("mnn1", "mnn2", "tobira"):
         return jsonify({"error": "Invalid textbook"}), 400
-    db = get_db()
-    db.execute(
-        "UPDATE user_settings SET textbook=?, level=? WHERE username=?",
-        (textbook, level, user),
-    )
-    db.commit()
+    qrun("UPDATE user_settings SET textbook=?, level=? WHERE username=?", (textbook, level, user))
     return jsonify({"ok": True, "textbook": textbook, "level": level})
 
 
@@ -614,11 +730,10 @@ def generate_question():
     data = request.get_json() or {}
     topic = data.get("topic") or None
 
-    db = get_db()
-    settings = db.execute("SELECT * FROM user_settings WHERE username=?", (user,)).fetchone()
+    settings = qone("SELECT * FROM user_settings WHERE username=?", (user,))
     textbook, level = settings["textbook"], settings["level"]
 
-    required_target = pick_grammar_target(db, user, textbook, level)
+    required_target = pick_grammar_target(user, textbook, level)
     system = build_question_system_prompt(textbook, level, required_target, topic)
 
     try:
@@ -636,14 +751,12 @@ def generate_question():
     except Exception as e:
         return jsonify({"error": f"Failed to generate question: {e}"}), 500
 
-    # Use grammar_primary (the assigned target) for rotation tracking
     grammar_target = q.get("grammar_primary") or q.get("grammar_target") or required_target
-    cur = db.execute(
+    new_id = qinsert(
         "INSERT INTO practice_history (username, question_json, grammar_target, topic, textbook, level) VALUES (?,?,?,?,?,?)",
         (user, json.dumps(q, ensure_ascii=False), grammar_target, q.get("topic"), textbook, level),
     )
-    db.commit()
-    return jsonify({"id": cur.lastrowid, **q})
+    return jsonify({"id": new_id, **q})
 
 
 @app.post("/api/answer/<int:question_id>")
@@ -655,15 +768,10 @@ def submit_answer(question_id):
     data = request.get_json() or {}
     answer = data.get("answer", "").strip()
     intent = data.get("intent", "").strip()
-
     if not answer:
         return jsonify({"error": "Answer is required"}), 400
 
-    db = get_db()
-    row = db.execute(
-        "SELECT * FROM practice_history WHERE id=? AND username=?",
-        (question_id, user),
-    ).fetchone()
+    row = qone("SELECT * FROM practice_history WHERE id=? AND username=?", (question_id, user))
     if not row:
         return jsonify({"error": "Question not found"}), 404
     if row["answer"] is not None:
@@ -671,12 +779,11 @@ def submit_answer(question_id):
 
     question = json.loads(row["question_json"])
     system = build_feedback_system_prompt(row["textbook"], row["level"])
-
     user_msg = (
         f"The student was asked to compose a sentence for this prompt:\n"
         f"Prompt (Japanese): {question.get('japanese')}\n"
         f"English hint: {question.get('english')}\n"
-        f"Grammar target: {question.get('grammar_target')}\n\n"
+        f"Grammar target: {question.get('grammar_primary') or question.get('grammar_target')}\n\n"
         f"Student's answer: {answer}"
     )
     if intent:
@@ -699,11 +806,11 @@ def submit_answer(question_id):
         return jsonify({"error": f"Failed to check answer: {e}"}), 500
 
     score = feedback.get("score", 0)
-    db.execute(
-        "UPDATE practice_history SET answer=?, intent=?, feedback_json=?, score=?, answered_at=datetime('now') WHERE id=?",
-        (answer, intent or None, json.dumps(feedback, ensure_ascii=False), score, question_id),
+    now = datetime.utcnow().isoformat()
+    qrun(
+        "UPDATE practice_history SET answer=?, intent=?, feedback_json=?, score=?, answered_at=? WHERE id=?",
+        (answer, intent or None, json.dumps(feedback, ensure_ascii=False), score, now, question_id),
     )
-    db.commit()
     return jsonify(feedback)
 
 
@@ -716,13 +823,11 @@ def get_history():
     limit = min(int(request.args.get("limit", 20)), 50)
     offset = int(request.args.get("offset", 0))
 
-    db = get_db()
-    rows = db.execute(
+    rows = qall(
         "SELECT * FROM practice_history WHERE username=? AND answer IS NOT NULL "
         "ORDER BY created_at DESC LIMIT ? OFFSET ?",
         (user, limit, offset),
-    ).fetchall()
-
+    )
     history = []
     for row in rows:
         q = json.loads(row["question_json"])
@@ -737,14 +842,13 @@ def get_history():
             "model_answer": f.get("model_answer"),
             "feedback": f.get("feedback"),
             "score": row["score"],
-            "created_at": row["created_at"],
+            "created_at": str(row["created_at"]),
         })
 
-    total = db.execute(
+    total = qscalar(
         "SELECT COUNT(*) FROM practice_history WHERE username=? AND answer IS NOT NULL",
         (user,),
-    ).fetchone()[0]
-
+    ) or 0
     return jsonify({"history": history, "total": total, "offset": offset})
 
 
