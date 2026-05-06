@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>日本語練習</title>
+  <style>
+    :root {
+      --bg: #f9f9f9;
+      --card: #ffffff;
+      --text: #111111;
+      --sub: #666666;
+      --border: #e0e0e0;
+      --input: #ffffff;
+      --accent: #6366f1;
+      --accent-hover: #4f51d8;
+      --accent-text: #ffffff;
+      --tag: #f0f0f0;
+      --tag-text: #444444;
+      --green: #4ade80;
+      --yellow: #facc15;
+      --red: #f87171;
+      --modal-bg: rgba(0,0,0,0.4);
+      --score-good: #16a34a;
+      --score-mid: #ca8a04;
+      --score-low: #dc2626;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.04);
+      --shadow-lg: 0 8px 24px rgba(0,0,0,0.1);
+    }
+    [data-theme="dark"] {
+      --bg: #0f0f0f;
+      --card: #1a1a1a;
+      --text: #f0f0f0;
+      --sub: #888888;
+      --border: #2e2e2e;
+      --input: #111111;
+      --tag: #222222;
+      --tag-text: #aaaaaa;
+      --shadow: 0 1px 3px rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.2);
+      --shadow-lg: 0 8px 24px rgba(0,0,0,0.4);
+      --modal-bg: rgba(0,0,0,0.6);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    /* ====== LAYOUT ====== */
+    #login-view {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #app-view { display: none; }
+
+    .container {
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 24px 16px 60px;
+    }
+
+    /* ====== CARD ====== */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 24px;
+      box-shadow: var(--shadow);
+    }
+
+    /* ====== LOGIN ====== */
+    .login-card {
+      width: 100%;
+      max-width: 380px;
+      text-align: center;
+    }
+    .login-card h1 { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+    .login-card .subtitle { color: var(--sub); font-size: 14px; margin-bottom: 28px; }
+    .login-field { margin-bottom: 14px; text-align: left; }
+    .login-field label { display: block; font-size: 13px; font-weight: 500; color: var(--sub); margin-bottom: 5px; }
+
+    /* ====== INPUTS ====== */
+    input, textarea, select {
+      width: 100%;
+      padding: 10px 13px;
+      background: var(--input);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus, textarea:focus { border-color: var(--accent); }
+    textarea { resize: vertical; line-height: 1.6; }
+
+    /* ====== BUTTONS ====== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-ghost {
+      background: var(--tag);
+      color: var(--tag-text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .btn-icon {
+      background: var(--tag);
+      color: var(--tag-text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 16px;
+      line-height: 1;
+    }
+    .btn-icon:hover { border-color: var(--accent); }
+    .btn-sm { padding: 6px 14px; font-size: 13px; }
+
+    /* ====== HEADER ====== */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .header-left h1 { font-size: 20px; font-weight: 700; }
+    .header-left p { font-size: 12px; color: var(--sub); margin-top: 1px; }
+    .header-right { display: flex; align-items: center; gap: 12px; }
+    .stat-chip { text-align: center; }
+    .stat-chip .stat-value { font-size: 18px; font-weight: 700; line-height: 1.2; }
+    .stat-chip .stat-label { font-size: 10px; color: var(--sub); }
+
+    /* ====== PILL / TAG ====== */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--tag);
+      color: var(--tag-text);
+      border: 1px solid var(--border);
+    }
+    .pill-accent {
+      background: #ede9fe;
+      color: var(--accent);
+      border-color: #c4b5fd;
+    }
+    [data-theme="dark"] .pill-accent {
+      background: #1e1b4b;
+      color: #a5b4fc;
+      border-color: #3730a3;
+    }
+
+    /* ====== TOPIC AREA ====== */
+    .topic-area {
+      margin-bottom: 16px;
+      padding: 14px 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .topic-label { font-size: 12px; color: var(--sub); margin-bottom: 8px; font-weight: 500; }
+    .topic-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .topic-pill {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--tag);
+      color: var(--tag-text);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .topic-pill:hover { border-color: var(--accent); color: var(--accent); }
+    .topic-pill.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .topic-random {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--tag);
+      color: var(--tag-text);
+      border: 1px dashed var(--border);
+      cursor: pointer;
+    }
+    .topic-random:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ====== QUESTION CARD ====== */
+    .question-text {
+      font-size: 19px;
+      line-height: 1.8;
+      font-weight: 500;
+      margin-bottom: 14px;
+      color: var(--text);
+    }
+    .hint-text {
+      font-size: 14px;
+      color: var(--sub);
+      border-left: 3px solid var(--border);
+      padding-left: 12px;
+      margin-bottom: 16px;
+    }
+    .hint-btn {
+      background: none;
+      border: none;
+      color: var(--sub);
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: underline dotted;
+      padding: 0;
+      margin-bottom: 16px;
+    }
+    .hint-btn:hover { color: var(--accent); }
+
+    .field-label { font-size: 12px; color: var(--sub); margin-bottom: 5px; font-weight: 500; }
+    .submit-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+    }
+    .shortcut-hint { font-size: 12px; color: var(--sub); }
+
+    /* ====== FEEDBACK CARD ====== */
+    .score-row { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+    .score-circle {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 3px solid;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .score-message { font-size: 16px; font-weight: 600; }
+    .score-grammar { font-size: 12px; color: var(--sub); margin-top: 2px; }
+
+    .answer-box {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 15px;
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+    .model-box {
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 15px;
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+    .feedback-text {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 14px;
+      font-size: 14px;
+      line-height: 1.75;
+      margin-bottom: 20px;
+      white-space: pre-wrap;
+    }
+
+    /* ====== SETTINGS MODAL ====== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--modal-bg);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 24px;
+      width: 100%;
+      max-width: 460px;
+      max-height: 80vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-lg);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .modal-title { font-size: 17px; font-weight: 700; }
+    .close-btn {
+      background: none;
+      border: none;
+      color: var(--sub);
+      font-size: 20px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .close-btn:hover { background: var(--tag); }
+
+    .settings-section { margin-bottom: 20px; }
+    .settings-section-title { font-size: 13px; font-weight: 600; color: var(--sub); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .textbook-options { display: flex; gap: 8px; margin-bottom: 16px; }
+    .textbook-btn {
+      flex: 1;
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .textbook-btn.active {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+    .textbook-btn:hover:not(.active) { border-color: var(--accent); }
+
+    .level-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+    .level-pill {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--sub);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .level-pill.active {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+    .level-pill:hover:not(.active) { border-color: var(--accent); color: var(--accent); }
+
+    .settings-desc { font-size: 13px; color: var(--sub); line-height: 1.6; margin-bottom: 16px; padding: 10px 12px; background: var(--tag); border-radius: 8px; }
+
+    /* ====== HISTORY MODAL ====== */
+    .history-item {
+      border-bottom: 1px solid var(--border);
+      padding: 14px 0;
+    }
+    .history-item:last-child { border-bottom: none; }
+    .history-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+    .history-question { font-size: 15px; font-weight: 500; flex: 1; }
+    .history-score-badge {
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .history-meta { font-size: 12px; color: var(--sub); margin-bottom: 5px; }
+    .history-answer { font-size: 13px; color: var(--sub); margin-bottom: 3px; }
+    .history-model { font-size: 13px; color: var(--text); font-style: italic; }
+
+    /* ====== ERROR ====== */
+    .error-msg { color: #dc2626; font-size: 13px; margin-top: 10px; }
+
+    /* ====== LOADING SPINNER ====== */
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ====== START SCREEN ====== */
+    .start-screen {
+      text-align: center;
+      padding: 40px 20px;
+    }
+    .start-icon { font-size: 48px; margin-bottom: 16px; }
+    .start-desc { color: var(--sub); font-size: 15px; line-height: 1.7; margin-bottom: 28px; }
+
+    /* ====== DIVIDER ====== */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+    /* ====== RESPONSIVE ====== */
+    @media (max-width: 480px) {
+      .card { padding: 20px 16px; }
+      .header-right { gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ============ LOGIN VIEW ============ -->
+<div id="login-view">
+  <div class="card login-card">
+    <h1>日本語練習</h1>
+    <p class="subtitle">Japanese Sentence Practice</p>
+
+    <div class="login-field">
+      <label for="input-username">Username</label>
+      <input id="input-username" type="text" placeholder="your name (e.g. nicole)" autocomplete="username" autocapitalize="off" />
+    </div>
+    <div class="login-field">
+      <label for="input-password">Password</label>
+      <input id="input-password" type="password" placeholder="shared app password" autocomplete="current-password" />
+    </div>
+    <div id="login-error" class="error-msg" style="display:none"></div>
+    <br />
+    <button class="btn btn-primary" id="btn-login" style="width:100%;justify-content:center">
+      Sign In
+    </button>
+    <p style="margin-top:12px;font-size:12px;color:var(--sub)">Each username saves its own progress.</p>
+  </div>
+</div>
+
+<!-- ============ APP VIEW ============ -->
+<div id="app-view">
+  <div class="container">
+
+    <!-- HEADER -->
+    <div class="header">
+      <div class="header-left">
+        <h1>日本語練習</h1>
+        <p id="header-subtitle">Sentence Practice</p>
+      </div>
+      <div class="header-right">
+        <div class="stat-chip">
+          <div class="stat-value" id="stat-streak">🔥 0</div>
+          <div class="stat-label">streak</div>
+        </div>
+        <div class="stat-chip">
+          <div class="stat-value" id="stat-total">0</div>
+          <div class="stat-label">done</div>
+        </div>
+        <button class="btn-icon" id="btn-history" title="History">📋</button>
+        <button class="btn-icon" id="btn-settings" title="Settings">⚙️</button>
+        <button class="btn-icon" id="btn-theme" title="Toggle theme"></button>
+        <button class="btn-icon" id="btn-logout" title="Logout" style="font-size:13px;font-weight:600">Out</button>
+      </div>
+    </div>
+
+    <!-- TOPIC AREA -->
+    <div class="topic-area">
+      <div class="topic-label">Practice topic — click to select or 🎲 to randomise</div>
+      <div class="topic-pills" id="topic-pills-container"></div>
+    </div>
+
+    <!-- PRACTICE CARD -->
+    <div class="card" id="practice-card">
+
+      <!-- START -->
+      <div id="phase-start">
+        <div class="start-screen">
+          <div class="start-icon">✍️</div>
+          <p class="start-desc">
+            Practice composing Japanese sentences within your level.<br />
+            AI generates a prompt tailored to your textbook progress and corrects your answer.
+          </p>
+          <button class="btn btn-primary" id="btn-start">Start Practicing</button>
+          <div id="start-error" class="error-msg" style="display:none"></div>
+        </div>
+      </div>
+
+      <!-- QUESTION -->
+      <div id="phase-question" style="display:none">
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px" id="q-grammar-tags"></div>
+
+        <div class="question-text" id="q-japanese"></div>
+
+        <!-- English translation hint -->
+        <div id="hint-area" style="margin-bottom:10px"></div>
+
+        <!-- Two-step guide (revealed independently) -->
+        <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" id="btn-guide-idea">💡 Reveal an idea</button>
+          <button class="btn btn-ghost btn-sm" id="btn-guide-grammar">📐 Show grammar hints</button>
+        </div>
+        <div id="guide-idea-area" style="display:none;margin-bottom:10px;padding:10px 13px;background:var(--tag);border-radius:10px;font-size:14px;color:var(--text);line-height:1.6"></div>
+        <div id="guide-grammar-area" style="display:none;margin-bottom:14px">
+          <div style="font-size:12px;color:var(--sub);margin-bottom:6px;font-weight:500">Grammar that fits a good response:</div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px" id="guide-grammar-pills"></div>
+        </div>
+
+        <div style="margin-bottom:10px">
+          <div class="field-label">Your answer in Japanese</div>
+          <textarea id="input-answer" rows="3" placeholder="日本語で答えてください..."></textarea>
+        </div>
+
+        <div>
+          <div class="field-label">
+            What I meant to say <span style="opacity:0.6;font-weight:400">(optional — helps AI understand your intent)</span>
+          </div>
+          <textarea id="input-intent" rows="2" placeholder="e.g. I wanted to say I've never eaten natto and want to try it"></textarea>
+        </div>
+
+        <div class="submit-row">
+          <span class="shortcut-hint">⌘+Enter to submit</span>
+          <button class="btn btn-primary" id="btn-submit">Submit →</button>
+        </div>
+        <div id="submit-error" class="error-msg" style="display:none"></div>
+      </div>
+
+      <!-- FEEDBACK -->
+      <div id="phase-feedback" style="display:none">
+        <div class="score-row">
+          <div class="score-circle" id="fb-score-circle">
+            <span id="fb-score-num"></span>
+          </div>
+          <div>
+            <div class="score-message" id="fb-score-msg"></div>
+            <div class="score-grammar" id="fb-grammar-label"></div>
+          </div>
+        </div>
+
+        <div class="field-label">Your answer</div>
+        <div class="answer-box" id="fb-your-answer"></div>
+
+        <div class="field-label">Model answer</div>
+        <div class="model-box" id="fb-model-answer"></div>
+
+        <div class="feedback-text" id="fb-feedback-text"></div>
+
+        <button class="btn btn-primary" id="btn-next">Next question →</button>
+        <div id="next-error" class="error-msg" style="display:none"></div>
+      </div>
+
+    </div><!-- /practice-card -->
+
+  </div><!-- /container -->
+</div><!-- /app-view -->
+
+<!-- ============ SETTINGS MODAL ============ -->
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Settings</span>
+      <button class="close-btn" id="btn-close-settings">✕</button>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-title">Which textbook are you on?</div>
+      <div class="textbook-options">
+        <button class="textbook-btn" data-tb="mnn1">MNN 1</button>
+        <button class="textbook-btn" data-tb="mnn2">MNN 2</button>
+        <button class="textbook-btn" data-tb="tobira">Tobira</button>
+      </div>
+      <div class="settings-desc" id="textbook-desc"></div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-title" id="level-section-title">Up to which lesson?</div>
+      <div class="level-pills" id="level-pills"></div>
+    </div>
+
+    <button class="btn btn-primary" id="btn-save-settings" style="width:100%;justify-content:center">
+      Save Settings
+    </button>
+    <div id="settings-msg" style="font-size:13px;text-align:center;margin-top:10px;color:var(--sub)"></div>
+  </div>
+</div>
+
+<!-- ============ HISTORY MODAL ============ -->
+<div class="modal-overlay" id="history-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Practice History</span>
+      <button class="close-btn" id="btn-close-history">✕</button>
+    </div>
+    <div id="history-content">
+      <p style="color:var(--sub);font-size:14px">Loading...</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+
+const TOPICS = [
+  { en: "Daily Life",            ja: "日常生活"       },
+  { en: "Food & Cooking",        ja: "食べ物・料理"   },
+  { en: "Travel & Transport",    ja: "旅行・交通"     },
+  { en: "Work & School",         ja: "仕事・学校"     },
+  { en: "Hobbies & Free Time",   ja: "趣味・余暇"     },
+  { en: "Weather & Seasons",     ja: "天気・季節"     },
+  { en: "Family",                ja: "家族"           },
+  { en: "Shopping & Money",      ja: "買い物・お金"   },
+  { en: "Health & Body",         ja: "健康・体"       },
+  { en: "Technology",            ja: "テクノロジー"   },
+  { en: "Nature",                ja: "自然・環境"     },
+  { en: "Festivals & Culture",   ja: "祭り・文化"     },
+  { en: "Sports & Exercise",     ja: "スポーツ"       },
+  { en: "Dreams & Goals",        ja: "夢・目標"       },
+];
+
+const TB_CONFIG = {
+  mnn1: {
+    label: "Minna no Nihongo 1",
+    levelLabel: "Up to MNN1 lesson:",
+    levels: Array.from({length: 25}, (_, i) => i + 1),
+    desc: (n) => `Testing vocabulary and grammar from MNN1 Lessons 1–${n}. Good for absolute beginners building N5-N4 foundations.`,
+  },
+  mnn2: {
+    label: "Minna no Nihongo 2",
+    levelLabel: "Up to MNN2 lesson:",
+    levels: Array.from({length: 25}, (_, i) => i + 26),
+    desc: (n) => `Includes all of MNN1 plus MNN2 up to Lesson ${n}. You're at a solid N4 level working toward N3.`,
+  },
+  tobira: {
+    label: "Tobira",
+    levelLabel: "Up to Tobira chapter:",
+    levels: Array.from({length: 15}, (_, i) => i + 1),
+    desc: (n) => `Full MNN1+2 grammar plus Tobira up to Chapter ${n}. Upper intermediate, N3 target.`,
+  },
+};
+
+let state = {
+  token: localStorage.getItem("jp_token"),
+  username: localStorage.getItem("jp_username"),
+  settings: { textbook: "tobira", level: 5 },
+  stats: { total: 0, streak: 0, avg_score: 0 },
+  phase: "start",       // start | question | feedback
+  loading: false,
+  currentQuestion: null,  // {id, japanese, english, grammar_target, topic}
+  currentAnswer: "",
+  currentFeedback: null,
+  showHint: false,
+  activeTopic: null,     // string | null
+  // settings panel state
+  settingsTextbook: "tobira",
+  settingsLevel: 5,
+};
+
+// ============================================================
+// API
+// ============================================================
+
+async function api(method, path, body) {
+  const opts = {
+    method,
+    headers: { "Content-Type": "application/json" },
+  };
+  if (state.token) opts.headers["Authorization"] = `Bearer ${state.token}`;
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+// ============================================================
+// RENDER HELPERS
+// ============================================================
+
+function scoreColor(s) {
+  if (s >= 80) return "#16a34a";
+  if (s >= 50) return "#ca8a04";
+  return "#dc2626";
+}
+
+function scoreMsg(s) {
+  if (s >= 90) return "Excellent! 🎉";
+  if (s >= 80) return "Great job! 👏";
+  if (s >= 70) return "Good effort! 👍";
+  if (s >= 50) return "Keep going 💪";
+  return "Nice try — let's learn from this ✨";
+}
+
+function setPhase(phase) {
+  state.phase = phase;
+  document.getElementById("phase-start").style.display    = phase === "start"    ? "" : "none";
+  document.getElementById("phase-question").style.display = phase === "question" ? "" : "none";
+  document.getElementById("phase-feedback").style.display = phase === "feedback" ? "" : "none";
+}
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = msg || "";
+  el.style.display = msg ? "" : "none";
+}
+
+function clearErrors() {
+  ["start-error", "submit-error", "next-error"].forEach(id => showError(id, ""));
+}
+
+function updateStats() {
+  document.getElementById("stat-streak").textContent = `🔥 ${state.stats.streak}`;
+  document.getElementById("stat-total").textContent = state.stats.total;
+  const tb = TB_CONFIG[state.settings.textbook] || TB_CONFIG.tobira;
+  document.getElementById("header-subtitle").textContent = `${tb.label} · Level ${state.settings.level}`;
+}
+
+function setButtonLoading(btn, loading, text, loadingText) {
+  btn.disabled = loading;
+  btn.innerHTML = loading ? `<span class="spinner"></span> ${loadingText}` : text;
+}
+
+// ============================================================
+// TOPICS
+// ============================================================
+
+function renderTopics() {
+  const container = document.getElementById("topic-pills-container");
+  container.innerHTML = "";
+
+  // Random button
+  const randBtn = document.createElement("span");
+  randBtn.className = "topic-random";
+  randBtn.textContent = "🎲 Random";
+  randBtn.addEventListener("click", randomizeTopic);
+  container.appendChild(randBtn);
+
+  // Topic pills
+  TOPICS.forEach(t => {
+    const pill = document.createElement("span");
+    pill.className = "topic-pill" + (state.activeTopic === t.en ? " active" : "");
+    pill.textContent = `${t.ja} ${t.en}`;
+    pill.dataset.topic = t.en;
+    pill.addEventListener("click", () => toggleTopic(t.en));
+    container.appendChild(pill);
+  });
+}
+
+function toggleTopic(topic) {
+  state.activeTopic = state.activeTopic === topic ? null : topic;
+  renderTopics();
+}
+
+function randomizeTopic() {
+  const random = TOPICS[Math.floor(Math.random() * TOPICS.length)];
+  state.activeTopic = random.en;
+  renderTopics();
+}
+
+// ============================================================
+// SETTINGS
+// ============================================================
+
+function openSettings() {
+  state.settingsTextbook = state.settings.textbook;
+  state.settingsLevel = state.settings.level;
+  renderSettingsPanel();
+  document.getElementById("settings-modal").classList.add("open");
+}
+
+function closeSettings() {
+  document.getElementById("settings-modal").classList.remove("open");
+  document.getElementById("settings-msg").textContent = "";
+}
+
+function renderSettingsPanel() {
+  const tb = state.settingsTextbook;
+  const config = TB_CONFIG[tb];
+
+  // Highlight active textbook button
+  document.querySelectorAll(".textbook-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.tb === tb);
+  });
+
+  // Description
+  document.getElementById("textbook-desc").textContent = config.desc(state.settingsLevel);
+
+  // Level section title
+  document.getElementById("level-section-title").textContent = config.levelLabel;
+
+  // Level pills
+  const container = document.getElementById("level-pills");
+  container.innerHTML = "";
+  config.levels.forEach(n => {
+    const pill = document.createElement("button");
+    pill.className = "level-pill" + (state.settingsLevel === n ? " active" : "");
+    pill.textContent = n;
+    pill.addEventListener("click", () => {
+      state.settingsLevel = n;
+      renderSettingsPanel();
+    });
+    container.appendChild(pill);
+  });
+}
+
+async function saveSettings() {
+  const btn = document.getElementById("btn-save-settings");
+  setButtonLoading(btn, true, "Save Settings", "Saving...");
+  try {
+    await api("POST", "/api/settings", {
+      textbook: state.settingsTextbook,
+      level: state.settingsLevel,
+    });
+    state.settings.textbook = state.settingsTextbook;
+    state.settings.level = state.settingsLevel;
+    updateStats();
+    document.getElementById("settings-msg").textContent = "Saved!";
+    setTimeout(() => {
+      document.getElementById("settings-msg").textContent = "";
+      closeSettings();
+    }, 800);
+  } catch (e) {
+    document.getElementById("settings-msg").textContent = "Failed to save: " + e.message;
+  } finally {
+    setButtonLoading(btn, false, "Save Settings", "Saving...");
+  }
+}
+
+// ============================================================
+// HISTORY
+// ============================================================
+
+async function openHistory() {
+  document.getElementById("history-modal").classList.add("open");
+  const content = document.getElementById("history-content");
+  content.innerHTML = "<p style='color:var(--sub);font-size:14px'>Loading...</p>";
+  try {
+    const data = await api("GET", "/api/history?limit=30");
+    renderHistory(data);
+  } catch (e) {
+    content.innerHTML = `<p class="error-msg">Failed to load: ${e.message}</p>`;
+  }
+}
+
+function renderHistory(data) {
+  const content = document.getElementById("history-content");
+  const { history, total } = data;
+  if (!history || history.length === 0) {
+    content.innerHTML = "<p style='color:var(--sub);font-size:14px;text-align:center;padding:20px 0'>No practice history yet. Start practicing!</p>";
+    return;
+  }
+
+  content.innerHTML = `<p style='font-size:13px;color:var(--sub);margin-bottom:14px'>${total} answered question${total !== 1 ? "s" : ""} total</p>`;
+
+  history.forEach(item => {
+    const scoreColor = item.score >= 80 ? "#16a34a" : item.score >= 50 ? "#ca8a04" : "#dc2626";
+    const scoreText = item.score != null ? item.score : "—";
+    const date = item.created_at ? new Date(item.created_at + "Z").toLocaleDateString() : "";
+
+    const div = document.createElement("div");
+    div.className = "history-item";
+    div.innerHTML = `
+      <div class="history-top">
+        <div class="history-question">${escHtml(item.japanese || "")}</div>
+        <div class="history-score-badge" style="background:${scoreColor}18;color:${scoreColor};border:1px solid ${scoreColor}40">${scoreText}</div>
+      </div>
+      <div class="history-meta">${escHtml(item.grammar_target || "")} · ${escHtml(item.topic || "")} · ${date}</div>
+      <div class="history-answer">Your: ${escHtml(item.answer || "")}</div>
+      ${item.model_answer ? `<div class="history-model">Model: ${escHtml(item.model_answer)}</div>` : ""}
+    `;
+    content.appendChild(div);
+  });
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+// ============================================================
+// PRACTICE FLOW
+// ============================================================
+
+async function generateQuestion() {
+  clearErrors();
+  state.loading = true;
+  const btn = document.getElementById("btn-start") || document.getElementById("btn-next");
+  if (btn) setButtonLoading(btn, true, btn.textContent, "Loading...");
+
+  try {
+    const q = await api("POST", "/api/question", { topic: state.activeTopic });
+    state.currentQuestion = q;
+    state.showHint = false;
+
+    // Grammar tags — show what appears in the question prompt itself
+    const tagsContainer = document.getElementById("q-grammar-tags");
+    tagsContainer.innerHTML = "";
+    const questionTags = Array.isArray(q.grammar_tags) ? q.grammar_tags : [];
+    questionTags.forEach((tag, i) => {
+      const el = document.createElement("span");
+      el.className = i === 0 ? "pill pill-accent" : "pill";
+      el.textContent = tag;
+      tagsContainer.appendChild(el);
+    });
+
+    document.getElementById("q-japanese").textContent = q.japanese || "";
+
+    // English translation hint
+    const hintArea = document.getElementById("hint-area");
+    hintArea.innerHTML = `<button class="hint-btn" id="btn-hint">Show English translation</button>`;
+    document.getElementById("btn-hint").addEventListener("click", showHint);
+
+    // Reset and wire guide reveals
+    document.getElementById("guide-idea-area").style.display = "none";
+    document.getElementById("guide-grammar-area").style.display = "none";
+    document.getElementById("guide-grammar-pills").innerHTML = "";
+    document.getElementById("btn-guide-idea").style.display = "";
+    document.getElementById("btn-guide-grammar").style.display = "";
+
+    document.getElementById("btn-guide-idea").onclick = () => {
+      document.getElementById("guide-idea-area").textContent = q.guide_idea || "No suggestion available.";
+      document.getElementById("guide-idea-area").style.display = "";
+      document.getElementById("btn-guide-idea").style.display = "none";
+    };
+    document.getElementById("btn-guide-grammar").onclick = () => {
+      const pills = document.getElementById("guide-grammar-pills");
+      pills.innerHTML = "";
+      const tags = Array.isArray(q.guide_grammar) ? q.guide_grammar : [q.grammar_primary].filter(Boolean);
+      tags.forEach(tag => {
+        const el = document.createElement("span");
+        el.className = "pill pill-accent";
+        el.textContent = tag;
+        pills.appendChild(el);
+      });
+      document.getElementById("guide-grammar-area").style.display = "";
+      document.getElementById("btn-guide-grammar").style.display = "none";
+    };
+
+    document.getElementById("input-answer").value = "";
+    document.getElementById("input-intent").value = "";
+    setPhase("question");
+  } catch (e) {
+    const errId = state.phase === "feedback" ? "next-error" : "start-error";
+    showError(errId, "Failed to generate question: " + e.message);
+  } finally {
+    state.loading = false;
+    if (btn) setButtonLoading(btn, false, btn.dataset.label || "Next question →", "Loading...");
+  }
+}
+
+function showHint() {
+  const hintArea = document.getElementById("hint-area");
+  hintArea.innerHTML = `<div class="hint-text">${escHtml(state.currentQuestion?.english || "")}</div>`;
+}
+
+async function submitAnswer() {
+  const answer = document.getElementById("input-answer").value.trim();
+  const intent = document.getElementById("input-intent").value.trim();
+  if (!answer || !state.currentQuestion) return;
+
+  clearErrors();
+  const btn = document.getElementById("btn-submit");
+  setButtonLoading(btn, true, "Submit →", "Checking...");
+
+  try {
+    const feedback = await api("POST", `/api/answer/${state.currentQuestion.id}`, { answer, intent });
+    state.currentFeedback = feedback;
+    state.currentAnswer = answer;
+
+    const score = feedback.score || 0;
+    const color = scoreColor(score);
+
+    const circle = document.getElementById("fb-score-circle");
+    circle.style.borderColor = color;
+    circle.style.color = color;
+    document.getElementById("fb-score-num").textContent = score;
+    document.getElementById("fb-score-msg").textContent = scoreMsg(score);
+    document.getElementById("fb-grammar-label").textContent = feedback.grammar_target || "";
+
+    document.getElementById("fb-your-answer").textContent = answer;
+
+    const modelBox = document.getElementById("fb-model-answer");
+    modelBox.textContent = feedback.model_answer || "";
+    modelBox.style.border = `1px solid ${color}60`;
+    modelBox.style.color = color;
+    modelBox.style.background = `${color}0d`;
+
+    document.getElementById("fb-feedback-text").textContent = feedback.feedback || "";
+
+    // Update stats
+    state.stats.total += 1;
+    if (score >= 70) state.stats.streak += 1;
+    else state.stats.streak = 0;
+    updateStats();
+
+    // Refresh real stats from server occasionally
+    if (state.stats.total % 5 === 0) refreshStats();
+
+    setPhase("feedback");
+  } catch (e) {
+    showError("submit-error", "Failed to check answer: " + e.message);
+  } finally {
+    setButtonLoading(btn, false, "Submit →", "Checking...");
+  }
+}
+
+async function refreshStats() {
+  try {
+    const data = await api("GET", "/api/me");
+    state.stats = data.stats;
+    updateStats();
+  } catch (_) {}
+}
+
+// ============================================================
+// AUTH
+// ============================================================
+
+async function login() {
+  const username = document.getElementById("input-username").value.trim();
+  const password = document.getElementById("input-password").value;
+  if (!username || !password) {
+    showError("login-error", "Please enter username and password");
+    return;
+  }
+
+  const btn = document.getElementById("btn-login");
+  setButtonLoading(btn, true, "Sign In", "Signing in...");
+  showError("login-error", "");
+
+  try {
+    const data = await api("POST", "/api/login", { username, password });
+    state.token = data.token;
+    state.username = data.username;
+    state.settings = data.settings || state.settings;
+    state.stats = data.stats || state.stats;
+
+    localStorage.setItem("jp_token", data.token);
+    localStorage.setItem("jp_username", data.username);
+
+    startApp();
+  } catch (e) {
+    showError("login-error", e.message || "Login failed");
+    setButtonLoading(btn, false, "Sign In", "Signing in...");
+  }
+}
+
+function logout() {
+  api("POST", "/api/logout").catch(() => {});
+  localStorage.removeItem("jp_token");
+  localStorage.removeItem("jp_username");
+  state.token = null;
+  state.username = null;
+  state.phase = "start";
+  document.getElementById("app-view").style.display = "none";
+  document.getElementById("login-view").style.display = "flex";
+  document.getElementById("input-password").value = "";
+}
+
+function startApp() {
+  document.getElementById("login-view").style.display = "none";
+  document.getElementById("app-view").style.display = "block";
+  state.phase = "start";
+  setPhase("start");
+  updateStats();
+  renderTopics();
+  state.settingsTextbook = state.settings.textbook;
+  state.settingsLevel = state.settings.level;
+  updateThemeBtn();
+}
+
+async function initApp() {
+  if (!state.token) {
+    return; // stay on login
+  }
+  try {
+    const data = await api("GET", "/api/me");
+    state.settings = data.settings || state.settings;
+    state.stats = data.stats || state.stats;
+    startApp();
+  } catch (_) {
+    // Token invalid — go to login
+    localStorage.removeItem("jp_token");
+    localStorage.removeItem("jp_username");
+    state.token = null;
+  }
+}
+
+// ============================================================
+// THEME
+// ============================================================
+
+function toggleTheme() {
+  const isDark = document.documentElement.dataset.theme === "dark";
+  document.documentElement.dataset.theme = isDark ? "light" : "dark";
+  localStorage.setItem("jp_theme", isDark ? "light" : "dark");
+  updateThemeBtn();
+}
+
+function updateThemeBtn() {
+  const isDark = document.documentElement.dataset.theme === "dark";
+  document.getElementById("btn-theme").textContent = isDark ? "☀️" : "🌙";
+}
+
+// ============================================================
+// EVENT WIRING
+// ============================================================
+
+function wire() {
+  // Login
+  document.getElementById("btn-login").addEventListener("click", login);
+  document.getElementById("input-password").addEventListener("keydown", e => {
+    if (e.key === "Enter") login();
+  });
+  document.getElementById("input-username").addEventListener("keydown", e => {
+    if (e.key === "Enter") document.getElementById("input-password").focus();
+  });
+
+  // App header
+  document.getElementById("btn-logout").addEventListener("click", logout);
+  document.getElementById("btn-theme").addEventListener("click", toggleTheme);
+  document.getElementById("btn-settings").addEventListener("click", openSettings);
+  document.getElementById("btn-history").addEventListener("click", openHistory);
+
+  // Practice
+  document.getElementById("btn-start").addEventListener("click", generateQuestion);
+
+  document.getElementById("btn-submit").addEventListener("click", submitAnswer);
+  document.getElementById("input-answer").addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submitAnswer();
+  });
+
+  document.getElementById("btn-next").dataset.label = "Next question →";
+  document.getElementById("btn-next").addEventListener("click", generateQuestion);
+
+  // Settings
+  document.getElementById("btn-close-settings").addEventListener("click", closeSettings);
+  document.getElementById("settings-modal").addEventListener("click", e => {
+    if (e.target === document.getElementById("settings-modal")) closeSettings();
+  });
+  document.querySelectorAll(".textbook-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.settingsTextbook = btn.dataset.tb;
+      const config = TB_CONFIG[btn.dataset.tb];
+      // Default level to middle of range
+      state.settingsLevel = config.levels[Math.floor(config.levels.length / 2)];
+      renderSettingsPanel();
+    });
+  });
+  document.getElementById("btn-save-settings").addEventListener("click", saveSettings);
+
+  // History
+  document.getElementById("btn-close-history").addEventListener("click", () => {
+    document.getElementById("history-modal").classList.remove("open");
+  });
+  document.getElementById("history-modal").addEventListener("click", e => {
+    if (e.target === document.getElementById("history-modal")) {
+      document.getElementById("history-modal").classList.remove("open");
+    }
+  });
+
+  // Close modals on Escape
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      closeSettings();
+      document.getElementById("history-modal").classList.remove("open");
+    }
+  });
+}
+
+// ============================================================
+// INIT
+// ============================================================
+
+(function init() {
+  // Restore theme
+  const savedTheme = localStorage.getItem("jp_theme");
+  if (savedTheme) {
+    document.documentElement.dataset.theme = savedTheme;
+  } else {
+    // Follow OS preference
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.dataset.theme = prefersDark ? "dark" : "light";
+  }
+
+  wire();
+  updateThemeBtn();
+  initApp();
+})();
+</script>
+</body>
+</html>
